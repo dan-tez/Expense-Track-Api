@@ -84,6 +84,46 @@ def single_expense(expense_id):
 
         return jsonify({"message": f"Expense {expense_id} deleted successfully"}), 200
 
+@app.route("/api/income/<int:user_id>", methods=["GET" , "POST"])
+def incomes(user_id):
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+    if request.method == "GET":
+        cursor.execute("SELECT * FROM income WHERE user_id = %s;", (user_id,))
+        incomes = cursor.fetchall()
+        conn.close()
+        if expenses:
+            return jsonify(incomes), 200
+        else:
+            return jsonify({"error": "No income found for this user"}), 404
+
+    if request.method == "POST":
+        data = request.get_json()
+        new_amount = data.get("amount")
+        new_source = data.get("source")
+        new_date = data.get("date_received")
+        notes = data.get("notes")
+        new_name = data.get("name")
+        print("📥 Received JSON:", data)
+
+        required_fields = ["amount", "source", "date_received", "notes", "name"]
+
+    # Find which fields are missing
+        missing_fields = [field for field in required_fields if field not in data or not data[field]]
+
+        if not all([new_amount, new_source, new_date, notes , new_name]):
+            return jsonify({"error": "Missing one or more fields",
+                            "missing_fields": missing_fields}), 400
+
+        sql = """INSERT INTO income (amount, notes, date_received, name, user_id,source)
+                 VALUES (%s, %s, %s, %s, %s,%s) RETURNING id;"""
+        cursor.execute(sql, (new_amount,notes, new_date, new_name, user_id, new_source))
+        income_id = cursor.fetchone()["id"]
+        conn.commit()
+        conn.close()
+
+        return jsonify({"message": f"Expense {income_id} created for user {user_id}"}), 201
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
