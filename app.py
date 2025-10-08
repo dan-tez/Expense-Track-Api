@@ -131,7 +131,8 @@ def incomes(user_id):
             return jsonify({
                 "error": "Missing one or more fields",
                 "missing_fields": missing
-            }), 400
+            }), 400     
+        
 
         sql = """INSERT INTO income (amount, notes, date_received, name, user_id, source)
                  VALUES (%s, %s, %s, %s, %s, %s) RETURNING id;"""
@@ -147,6 +148,24 @@ def incomes(user_id):
         conn.commit()
         conn.close()
         return jsonify({"message": f"Income {income_id} created for user {user_id}"}), 201
+    
+
+@app.route("/api/budget/<int:user_id>", methods=["GET", "POST"])
+def budgets(user_id):
+    conn = db_connection()
+    if not conn:
+        return jsonify({"error": "Database connection failed"}), 500
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+    if request.method == "GET":
+        cursor.execute("SELECT * FROM budget WHERE user_id = %s;", (user_id,))
+        budgets = cursor.fetchall()
+        conn.close()
+        if incomes:
+            return jsonify(budgets), 200
+        else:
+            return jsonify({"error": "No budget found for this user"}), 404
+        
 
 
 # MAIN 
